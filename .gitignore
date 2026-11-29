@@ -1,0 +1,16 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Song data and model caches
+server/data/
+*.th
+
+# Node
+node_modules/
+web/dist/
+
+# OS
+.DS_Store
