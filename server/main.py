@@ -1,5 +1,6 @@
 """SingScope local API. Run: uvicorn main:app --reload --port 8000"""
 
+import os
 import shutil
 import threading
 import time
@@ -9,12 +10,18 @@ from typing import Literal
 
 from fastapi import BackgroundTasks, FastAPI, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse
+from pydantic import BaseModel
 
 import storage
-from worker import pipeline, transpose
+from worker import pipeline, transpose, youtube
 
 ALLOWED_SUFFIXES = {".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg"}
 MAX_SEMITONES = 12
+
+
+def youtube_enabled() -> bool:
+    # Off by default: downloading from YouTube is for local, personal use only.
+    return os.environ.get("SINGSCOPE_ENABLE_YOUTUBE") == "1"
 
 app = FastAPI(title="SingScope")
 
@@ -32,6 +39,15 @@ def mark_interrupted_jobs() -> None:
             storage.update_meta(meta["id"], status="error", error="伺服器在處理途中重新啟動，請重新上傳。")
 
 
+def _error_text(exc: Exception) -> str:
+    if isinstance(exc, youtube.YoutubeError):
+        return str(exc)
+    detail = getattr(exc, "stderr", b"") or b""
+    if isinstance(detail, bytes):
+        detail = detail.decode(errors="replace")
+    return f"{exc}\n{detail[-500:]}".strip()
+
+
 def _run_pipeline(song_id: str, original: Path) -> None:
     with _process_lock:
         try:
@@ -42,10 +58,19 @@ def _run_pipeline(song_id: str, original: Path) -> None:
             )
             storage.update_meta(song_id, status="ready")
         except Exception as exc:  # noqa: BLE001 - report every failure to the user
-            detail = getattr(exc, "stderr", b"") or b""
-            if isinstance(detail, bytes):
-                detail = detail.decode(errors="replace")
-            storage.update_meta(song_id, status="error", error=f"{exc}\n{detail[-500:]}".strip())
+            storage.update_meta(song_id, status="error", error=_error_text(exc))
+
+
+def _run_youtube(song_id: str, video_id: str) -> None:
+    with _process_lock:
+        folder = storage.song_dir(song_id)
+        try:
+            storage.update_meta(song_id, status="downloading")
+            original = youtube.fetch_audio(video_id, folder)
+            pipeline.process(folder, original, on_status=lambda status: storage.update_meta(song_id, status=status))
+            storage.update_meta(song_id, status="ready")
+        except Exception as exc:  # noqa: BLE001 - report every failure to the user
+            storage.update_meta(song_id, status="error", error=_error_text(exc))
 
 
 def _get_meta(song_id: str) -> dict:
@@ -53,6 +78,47 @@ def _get_meta(song_id: str) -> dict:
         return storage.read_meta(song_id)
     except storage.SongNotFound:
         raise HTTPException(404, "找不到這首歌")
+
+
+@app.get("/health")
+def health() -> dict:
+    return {"youtube": youtube_enabled()}
+
+
+class YoutubeImport(BaseModel):
+    url: str
+
+
+@app.post("/songs/youtube", status_code=201)
+def import_youtube(body: YoutubeImport, background: BackgroundTasks) -> dict:
+    if not youtube_enabled():
+        raise HTTPException(404, "YouTube 匯入沒有開啟。啟動伺服器時加上 SINGSCOPE_ENABLE_YOUTUBE=1。")
+    try:
+        video_id = youtube.parse_video_id(body.url)
+    except youtube.YoutubeError as exc:
+        raise HTTPException(400, str(exc))
+
+    # Same video imported before (and not failed): reuse it.
+    for meta in storage.list_metas():
+        source = meta.get("source") or {}
+        if source.get("videoId") == video_id and meta["status"] != "error":
+            return meta
+
+    try:
+        title, _ = youtube.video_title(video_id)
+    except youtube.YoutubeError as exc:
+        raise HTTPException(400, str(exc))
+    except Exception as exc:  # noqa: BLE001 - yt-dlp raises many error types
+        raise HTTPException(502, f"無法讀取這部影片：{exc}")
+
+    song_id = uuid.uuid4().hex
+    storage.create_song_dir(song_id)
+    now = time.time()
+    meta = {"id": song_id, "filename": title, "status": "queued", "error": None,
+            "source": {"type": "youtube", "videoId": video_id}, "createdAt": now, "updatedAt": now}
+    storage.write_meta(song_id, meta)
+    background.add_task(_run_youtube, song_id, video_id)
+    return meta
 
 
 @app.post("/songs", status_code=201)

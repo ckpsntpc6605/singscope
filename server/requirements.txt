@@ -10,3 +10,6 @@ numpy<2
 scipy==1.14.1
 pytest==8.3.4
 httpx==0.28.1
+# YouTube changes often. If import from YouTube fails, update yt-dlp first.
+# The "deno" extra installs the JavaScript runtime that yt-dlp needs for YouTube.
+yt-dlp[default,deno]==2026.11.23

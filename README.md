@@ -3,7 +3,7 @@
 練唱用的網頁 app：
 
 - **即時音高**：開麥克風唱歌，畫面顯示音名、偏差幾 cents，以及音高曲線。
-- **歌曲練唱**：匯入歌曲後，AI 分離出人聲，畫出原唱的音高曲線。你可以邊聽邊唱，唱準的地方會變綠色。
+- **歌曲練唱**：匯入歌曲（或貼 YouTube 網址）後，AI 分離出人聲，畫出原唱的音高曲線。你可以邊聽邊唱，唱準的地方會變綠色。
 - **升降 key**：整首歌升高或降低 ±12 個半音，速度不變。
 - **YouTube 插件**：像 Transpose 一樣，直接在 YouTube 上升降 key，側邊欄即時畫出人聲音高曲線。不下載影片、不存聲音。
 
@@ -36,6 +36,21 @@ pnpm dev:web
 ```
 
 打開 http://localhost:5173
+
+### 開啟 YouTube 網址匯入（只限本機自己用）
+
+```bash
+cd server && SINGSCOPE_ENABLE_YOUTUBE=1 .venv/bin/uvicorn main:app --port 8000
+```
+
+- 網頁會多出一個 YouTube 網址輸入框。匯入的歌跟上傳的歌一樣，可以升降 key、切伴奏、跟唱。
+- 伺服器用 yt-dlp 下載音訊，檔案留在 `server/data/`。下載 YouTube 影片違反 YouTube 服務條款，所以這個功能預設關閉，只適合自己在本機用，不要在公開網站開啟。
+- 影片最長 10 分鐘。
+- YouTube 常常改版。匯入失敗時先更新 yt-dlp：
+
+```bash
+cd server && uv pip install --python .venv/bin/python -U "yt-dlp[default,deno]"
+```
 
 ## YouTube 插件（Chrome / Edge 桌機版）
 
@@ -121,4 +136,5 @@ pnpm test
 |---|---|
 | `SINGSCOPE_DATA` | 資料存放位置，預設 `server/data` |
 | `SINGSCOPE_DEVICE` | 強制 Demucs 使用的裝置，例如 `cuda` |
+| `SINGSCOPE_ENABLE_YOUTUBE` | 設成 `1` 開啟 YouTube 網址匯入，預設關閉 |
 | `SINGSCOPE_CREPE_MODEL` | `full` 或 `tiny`。預設：有 GPU 用 `full`，只有 CPU 用 `tiny` |

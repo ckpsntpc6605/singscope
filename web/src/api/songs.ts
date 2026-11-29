@@ -4,7 +4,7 @@ import axios from 'axios'
 
 const api = axios.create({ baseURL: '/api' })
 
-export type SongStatus = 'queued' | 'converting' | 'separating' | 'analyzing' | 'ready' | 'error'
+export type SongStatus = 'queued' | 'downloading' | 'converting' | 'separating' | 'analyzing' | 'ready' | 'error'
 export type Track = 'mix' | 'instrumental' | 'vocals'
 
 export type Song = {
@@ -13,15 +13,26 @@ export type Song = {
   status: SongStatus
   error: string | null
   createdAt: number
+  source?: { type: 'youtube'; videoId: string }
 }
 
+export type Health = { youtube: boolean }
+
 const songKeys = {
+  health: ['health'] as const,
   all: ['songs'] as const,
   detail: (id: string) => ['songs', id] as const,
   pitch: (id: string) => ['songs', id, 'pitch'] as const,
 }
 
 const isFinished = (status?: SongStatus) => status === 'ready' || status === 'error'
+
+export const useHealth = () =>
+  useQuery({
+    queryKey: songKeys.health,
+    queryFn: () => api.get<Health>('/health').then((res) => res.data),
+    staleTime: Infinity,
+  })
 
 export const useSongs = () =>
   useQuery({
@@ -53,6 +64,14 @@ export const useUploadSong = () => {
       form.append('file', file)
       return api.post<Song>('/songs', form).then((res) => res.data)
     },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: songKeys.all }),
+  })
+}
+
+export const useImportYoutube = () => {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (url: string) => api.post<Song>('/songs/youtube', { url }).then((res) => res.data),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: songKeys.all }),
   })
 }

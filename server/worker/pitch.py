@@ -29,6 +29,25 @@ def _model(device: str) -> str:
     return os.environ.get("SINGSCOPE_CREPE_MODEL", "tiny" if device == "cpu" else "full")
 
 
+_CENTS_OF_BIN = 20 * torch.arange(360, dtype=torch.float32) + 1997.3794084376191
+
+
+def _weighted_argmax(probabilities: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+    """Weighted average of the 9 bins around the peak (original CREPE method).
+
+    torchcrepe's own weighted_argmax adds random noise ("dither") to its weights,
+    which shifts every result by a random few cents per process. This version is exact.
+    Input shape: (batch, 360, frames). Bins outside fmin/fmax are already -inf.
+    """
+    peak = probabilities.argmax(dim=1, keepdim=True)
+    bins = torch.arange(360, device=probabilities.device).view(1, 360, 1)
+    in_window = (bins >= peak - 4) & (bins <= peak + 4) & torch.isfinite(probabilities)
+    weights = torch.where(in_window, probabilities, torch.zeros_like(probabilities))
+    cents_of_bin = _CENTS_OF_BIN.to(probabilities.device).view(1, 360, 1)
+    cents = (weights * cents_of_bin).sum(dim=1) / weights.sum(dim=1).clamp_min(1e-9)
+    return peak.squeeze(1), 10 * 2 ** (cents / 1200)
+
+
 def hz_to_midi(hz: np.ndarray) -> np.ndarray:
     return 69 + 12 * np.log2(hz / 440.0)
 
@@ -56,8 +75,8 @@ def analyze(audio: np.ndarray, sample_rate: int) -> dict:
         model=_model(device),
         batch_size=512,
         device=device,
-        # weighted_argmax gives sub-bin precision. The default (viterbi) snaps to 20-cent bins.
-        decoder=torchcrepe.decode.weighted_argmax,
+        # Sub-bin precision without noise. The default (viterbi) snaps to 20-cent bins.
+        decoder=_weighted_argmax,
         return_periodicity=True,
     )
     pitch = pitch[0].cpu().numpy()

@@ -6,7 +6,7 @@
       "runtimeExecutable": "/bin/sh",
       "runtimeArgs": [
         "-c",
-        "cd server && .venv/bin/uvicorn main:app --port 8000"
+        "cd server && SINGSCOPE_ENABLE_YOUTUBE=1 .venv/bin/uvicorn main:app --port 8000"
       ],
       "port": 8000
     },
