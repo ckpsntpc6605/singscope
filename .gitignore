@@ -14,3 +14,7 @@ web/dist/
 
 # OS
 .DS_Store
+
+# Extension build output
+extension/.output/
+extension/.wxt/

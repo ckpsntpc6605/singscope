@@ -5,6 +5,7 @@
 - **即時音高**：開麥克風唱歌，畫面顯示音名、偏差幾 cents，以及音高曲線。
 - **歌曲練唱**：匯入歌曲後，AI 分離出人聲，畫出原唱的音高曲線。你可以邊聽邊唱，唱準的地方會變綠色。
 - **升降 key**：整首歌升高或降低 ±12 個半音，速度不變。
+- **YouTube 插件**：像 Transpose 一樣，直接在 YouTube 上升降 key，側邊欄即時畫出人聲音高曲線。不下載影片、不存聲音。
 
 ## 安裝（第一次）
 
@@ -35,6 +36,48 @@ pnpm dev:web
 ```
 
 打開 http://localhost:5173
+
+## YouTube 插件（Chrome / Edge 桌機版）
+
+### 建置與安裝
+
+```bash
+pnpm --filter extension build
+```
+
+1. 打開 `chrome://extensions`，開啟右上角的「開發人員模式」。
+2. 按「載入未封裝項目」，選擇 `extension/.output/chrome-mv3` 資料夾。
+3. 如果 YouTube 分頁已經開著，重新整理一次。
+
+開發時可以改用 `pnpm dev:ext`，WXT 會自動開一個載入好插件的 Chrome，改程式會自動重新載入。
+
+### 使用方式
+
+1. 打開一部 YouTube 影片，按工具列的 SingScope 圖示，開啟側邊欄。
+2. 按「在這部影片啟用」。如果播放器左上角出現「點一下啟用 SingScope」，按一下。
+3. 用「−」「+」升降 key。
+4. 側邊欄會邊播邊畫出人聲曲線。同一部影片播第二次時，看得到後面的曲線。
+5. 按「開麥克風跟唱」。第一次使用時，按「開啟授權頁」允許麥克風。
+
+### 限制
+
+- 即時分析的是混音（人聲加伴奏），準確度比網站的上傳模式低。
+- 第一次播放只能畫到「現在」，看不到下一句。
+- 只支援桌機的 Chrome 和 Edge。
+
+### 插件怎麼運作
+
+| 部分 | 檔案 | 說明 |
+|---|---|---|
+| 接上 YouTube 的聲音 | `extension/entrypoints/youtube.content.ts` | `<video>` → Web Audio → SoundTouch 變調 → 喇叭 |
+| 取樣給分析用 | `extension/public/tap-processor.js` | 低通濾波後轉成 16kHz 單聲道，每 0.1 秒送一段 |
+| 音高分析 | `extension/lib/analyzer.ts`、`extension/lib/crepe.ts` | 在側邊欄用 ONNX Runtime Web 跑 CREPE tiny |
+| 曲線快取 | `extension/lib/curveCache.ts` | `chrome.storage.local`，用影片 ID 存，只存音高數字 |
+| YouTube 選擇器 | `extension/lib/youtubeDom.ts` | YouTube 改版時只要改這個檔案 |
+
+CREPE 的 ONNX 模型由 `server/scripts/export_crepe_onnx.py` 從 torchcrepe 匯出，腳本會比對 ONNX 和 PyTorch 的結果。
+
+升降 key 用 SoundTouch（MPL-2.0），不用 Rubber Band（GPL），因為插件會散布給使用者。
 
 ## 架構
 
@@ -69,6 +112,7 @@ pnpm test
 |---|---|
 | `packages/core` | 網站和插件共用：音高圖、音名換算、麥克風音高偵測 |
 | `web` | 網站 |
+| `extension` | YouTube 插件（WXT + React） |
 | `server` | Python API 與 AI 運算 |
 
 ## 環境變數

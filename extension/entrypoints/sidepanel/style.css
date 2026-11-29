@@ -1,0 +1,54 @@
+:root {
+  --bg: #0e1015;
+  --panel: #171a21;
+  --border: #272b36;
+  --text: #e6e8ee;
+  --muted: #8a90a0;
+  --accent: #6ea8ff;
+  --user: #ff9f43;
+  --good: #3ddc84;
+  --danger: #ff6b6b;
+  color-scheme: dark;
+  font-family: system-ui, -apple-system, 'PingFang TC', 'Noto Sans TC', sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+header h1 { margin: 0; font-size: 18px; }
+.title { margin: 4px 0 0; color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.session { display: flex; flex-direction: column; gap: 10px; }
+.toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+
+button {
+  font: inherit; font-size: 13px; color: var(--text); background: #222632; border: 1px solid var(--border);
+  border-radius: 8px; padding: 7px 12px; cursor: pointer;
+}
+button:disabled { opacity: 0.4; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #0b1020; font-weight: 600; }
+button.active { background: #2b3550; border-color: var(--accent); }
+button.link { background: none; border: none; color: var(--accent); padding: 2px 4px; }
+
+.key-control { display: inline-flex; align-items: center; gap: 6px; }
+.key-control > span { color: var(--muted); font-size: 13px; }
+.key-control button { width: 32px; padding: 7px 0; }
+.key-control output { min-width: 28px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.pitch-canvas { width: 100%; display: block; border-radius: 8px; border: 1px solid var(--border); }
+
+.notes { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.notes:empty { display: none; }
+.warning { color: #ffcf5c; }
+.error { color: var(--danger); font-size: 13px; margin: 0; }
+.hint { color: var(--muted); margin: 0; font-size: 14px; }
+.footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); flex-wrap: wrap; }
+
+.legend { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12px; color: var(--muted); }
+.swatch { display: inline-block; width: 14px; height: 4px; border-radius: 2px; margin-left: 8px; }
+.swatch:first-child { margin-left: 0; }
+.swatch.song { background: var(--accent); height: 8px; }
+.swatch.user { background: var(--user); }
+.swatch.on-pitch { background: var(--good); }

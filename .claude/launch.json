@@ -4,13 +4,19 @@
     {
       "name": "server",
       "runtimeExecutable": "/bin/sh",
-      "runtimeArgs": ["-c", "cd server && .venv/bin/uvicorn main:app --port 8000"],
+      "runtimeArgs": [
+        "-c",
+        "cd server && .venv/bin/uvicorn main:app --port 8000"
+      ],
       "port": 8000
     },
     {
       "name": "web",
       "runtimeExecutable": "/bin/sh",
-      "runtimeArgs": ["-c", "cd web && npm run dev -- --port 5173 --strictPort"],
+      "runtimeArgs": [
+        "-c",
+        "pnpm dev:web -- --port 5173 --strictPort"
+      ],
       "port": 5173
     }
   ]
