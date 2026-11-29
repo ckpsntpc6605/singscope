@@ -1,6 +1,6 @@
 import { PitchDetector } from 'pitchy'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { hzToMidi } from '../../lib/music'
+import { hzToMidi } from './music'
 
 export type PitchPoint = { time: number; midi: number | null }
 

@@ -1,6 +1,4 @@
-import { PitchCanvas } from '../../components/PitchCanvas'
-import { centsOff, midiToName } from '../../lib/music'
-import { useMicPitch } from './useMicPitch'
+import { centsOff, midiToName, PitchCanvas, useMicPitch } from '@singscope/core'
 
 /** G2 to G5: covers most singing voices. */
 const LIVE_RANGE: [number, number] = [43, 79]

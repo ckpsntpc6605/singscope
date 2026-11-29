@@ -7,12 +7,13 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "typecheck": "tsc -b"
   },
   "dependencies": {
+    "@singscope/core": "workspace:*",
     "@tanstack/react-query": "^5.62.11",
     "axios": "^1.7.9",
-    "pitchy": "^4.1.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type { PitchCurve } from '@singscope/core'
 import axios from 'axios'
 
 const api = axios.create({ baseURL: '/api' })
@@ -12,12 +13,6 @@ export type Song = {
   status: SongStatus
   error: string | null
   createdAt: number
-}
-
-/** Pitch curve: one value every `hop` seconds. `null` means no singing. */
-export type PitchCurve = {
-  hop: number
-  midi: (number | null)[]
 }
 
 const songKeys = {

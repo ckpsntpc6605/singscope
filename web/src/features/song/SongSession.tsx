@@ -1,7 +1,6 @@
+import { curveRange, PitchCanvas, useMicPitch } from '@singscope/core'
 import { useMemo, useRef, useState } from 'react'
-import { audioUrl, getErrorMessage, useSongPitch, type PitchCurve, type Track } from '../../api/songs'
-import { PitchCanvas } from '../../components/PitchCanvas'
-import { useMicPitch } from '../live/useMicPitch'
+import { audioUrl, getErrorMessage, useSongPitch, type Track } from '../../api/songs'
 
 const MAX_SEMITONES = 12
 /** Past this many semitones, pitch shifting starts to sound unnatural. */
@@ -12,15 +11,6 @@ const TRACKS: { value: Track; label: string }[] = [
   { value: 'instrumental', label: '伴奏' },
   { value: 'vocals', label: '只有人聲' },
 ]
-
-/** Fit the screen to the song's vocal range, with some room above and below. */
-const curveRange = (curve: PitchCurve, offset: number): [number, number] => {
-  const voiced = curve.midi.filter((m): m is number => m !== null).sort((a, b) => a - b)
-  if (voiced.length === 0) return [48, 72]
-  const low = voiced[Math.floor(voiced.length * 0.01)]
-  const high = voiced[Math.floor(voiced.length * 0.99)]
-  return [Math.floor(low + offset) - 4, Math.ceil(high + offset) + 4]
-}
 
 export const SongSession = ({ songId }: { songId: string }) => {
   const [track, setTrack] = useState<Track>('mix')

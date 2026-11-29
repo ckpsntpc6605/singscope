@@ -1,8 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react'
-import type { PitchCurve } from '../api/songs'
-import type { PitchPoint } from '../features/live/useMicPitch'
-import { isBlackKey, isC, midiToName } from '../lib/music'
-import { songMidiAt } from '../lib/pitchCurve'
+import { isBlackKey, isC, midiToName } from './music'
+import { songMidiAt, type PitchCurve } from './pitchCurve'
+import type { PitchPoint } from './useMicPitch'
 
 type Props = {
   /** Clock in seconds. The playhead shows this time. */

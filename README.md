@@ -17,8 +17,10 @@ cd server && uv venv --python 3.11 .venv && uv pip install --python .venv/bin/py
 ```
 
 ```bash
-cd web && npm install
+corepack enable && pnpm install
 ```
+
+需要 Node 22（見 `.nvmrc`）。pnpm 版本由 `package.json` 的 `packageManager` 固定，`corepack` 會自動使用對的版本。
 
 ## 啟動
 
@@ -29,7 +31,7 @@ cd server && .venv/bin/uvicorn main:app --port 8000
 ```
 
 ```bash
-cd web && npm run dev
+pnpm dev:web
 ```
 
 打開 http://localhost:5173
@@ -38,7 +40,7 @@ cd web && npm run dev
 
 | 部分 | 技術 |
 |---|---|
-| 前端 | React + Vite + TypeScript、React Query、pitchy（麥克風音高偵測） |
+| 前端 | React + Vite + TypeScript、React Query、pitchy（麥克風音高偵測）、pnpm workspace |
 | API | FastAPI（`server/main.py`） |
 | 人聲分離 | Demucs `htdemucs`（`server/worker/separate.py`） |
 | 人聲音高 | CREPE（`server/worker/pitch.py`），Apple Silicon 會用 GPU（MPS） |
@@ -56,8 +58,18 @@ cd web && npm run dev
 ## 測試
 
 ```bash
-cd server && .venv/bin/python -m pytest tests
+pnpm test
 ```
+
+這會跑前端的 Vitest 和後端的 pytest。
+
+## 專案結構
+
+| 資料夾 | 內容 |
+|---|---|
+| `packages/core` | 網站和插件共用：音高圖、音名換算、麥克風音高偵測 |
+| `web` | 網站 |
+| `server` | Python API 與 AI 運算 |
 
 ## 環境變數
 
