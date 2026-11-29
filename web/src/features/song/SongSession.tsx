@@ -1,6 +1,7 @@
-import { curveRange, PitchCanvas, useMicPitch } from '@singscope/core'
+import { Button, curveRange, KeyControl, PitchCanvas, PitchLegend, useMicPitch } from '@singscope/core'
 import { useMemo, useRef, useState } from 'react'
 import { audioUrl, getErrorMessage, useSongPitch, type Track } from '../../api/songs'
+import { Segmented } from '../../components/Segmented'
 
 const MAX_SEMITONES = 12
 /** Past this many semitones, pitch shifting starts to sound unnatural. */
@@ -36,8 +37,7 @@ export const SongSession = ({ songId }: { songId: string }) => {
     if (next.semitones !== undefined) setSemitones(next.semitones)
   }
 
-  const shiftKey = (delta: number) => {
-    const next = Math.max(-MAX_SEMITONES, Math.min(MAX_SEMITONES, semitones + delta))
+  const handleKeyChange = (next: number) => {
     if (next !== semitones) changeSource({ semitones: next })
   }
 
@@ -53,49 +53,23 @@ export const SongSession = ({ songId }: { songId: string }) => {
   const handleSeeked = () => mic.clearHistory()
 
   return (
-    <div className="session">
-      <div className="toolbar">
-        <div className="segmented" role="radiogroup" aria-label="播放音軌">
-          {TRACKS.map((item) => (
-            <button
-              key={item.value}
-              role="radio"
-              aria-checked={track === item.value}
-              className={track === item.value ? 'active' : ''}
-              onClick={() => item.value !== track && changeSource({ track: item.value })}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="key-control" aria-label="升降 key">
-          <span>Key</span>
-          <button onClick={() => shiftKey(-1)} disabled={semitones <= -MAX_SEMITONES} aria-label="降半音">
-            −
-          </button>
-          <output>{semitones > 0 ? `+${semitones}` : semitones}</output>
-          <button onClick={() => shiftKey(1)} disabled={semitones >= MAX_SEMITONES} aria-label="升半音">
-            +
-          </button>
-          {semitones !== 0 && (
-            <button className="link" onClick={() => changeSource({ semitones: 0 })}>
-              還原
-            </button>
-          )}
-        </div>
-
-        <button className={mic.isListening ? 'active' : ''} onClick={mic.isListening ? mic.stop : mic.start}>
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-3">
+        <Segmented options={TRACKS} value={track} onChange={(value) => changeSource({ track: value })} label="播放音軌" />
+        <KeyControl semitones={semitones} onChange={handleKeyChange} max={MAX_SEMITONES} />
+        <Button isActive={mic.isListening} onClick={mic.isListening ? mic.stop : mic.start}>
           {mic.isListening ? '關閉麥克風' : '開麥克風跟唱'}
-        </button>
+        </Button>
       </div>
 
-      <div className="notes">
-        {Math.abs(semitones) > QUALITY_LIMIT && <span className="warning">超過 ±{QUALITY_LIMIT} 個半音，音質會變得比較不自然。</span>}
+      <div className="flex flex-col gap-1 text-[13px] text-muted empty:hidden">
+        {Math.abs(semitones) > QUALITY_LIMIT && (
+          <span className="text-warn">超過 ±{QUALITY_LIMIT} 個半音，音質會變得比較不自然。</span>
+        )}
         {isLoadingAudio && semitones !== 0 && <span>正在產生升降 key 的音檔，第一次需要幾秒鐘…</span>}
         {mic.isListening && track !== 'instrumental' && <span>建議切到「伴奏」並戴耳機，麥克風才不會收到原唱。</span>}
-        {mic.error && <span className="error">無法使用麥克風：{mic.error}</span>}
-        {pitch.isError && <span className="error">{getErrorMessage(pitch.error)}</span>}
+        {mic.error && <span className="text-danger">無法使用麥克風：{mic.error}</span>}
+        {pitch.isError && <span className="text-danger">{getErrorMessage(pitch.error)}</span>}
       </div>
 
       {pitch.data && range && (
@@ -111,6 +85,7 @@ export const SongSession = ({ songId }: { songId: string }) => {
 
       <audio
         ref={audioRef}
+        className="w-full"
         src={audioUrl(songId, track, semitones)}
         controls
         preload="auto"
@@ -123,11 +98,7 @@ export const SongSession = ({ songId }: { songId: string }) => {
         onSeeked={handleSeeked}
       />
 
-      <p className="legend">
-        <span className="swatch song" /> 原唱音高
-        <span className="swatch user" /> 你的音高
-        <span className="swatch on-pitch" /> 唱準了（差距 50 cents 內）
-      </p>
+      <PitchLegend />
     </div>
   )
 }

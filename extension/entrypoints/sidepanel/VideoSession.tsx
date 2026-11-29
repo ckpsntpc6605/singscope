@@ -1,4 +1,4 @@
-import { curveRange, PitchCanvas, useMicPitch, type PitchCurve } from '@singscope/core'
+import { Button, curveRange, KeyControl, PitchCanvas, PitchLegend, useMicPitch, type PitchCurve } from '@singscope/core'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { StreamingPitchAnalyzer } from '../../lib/analyzer'
 import type { InferFn } from '../../lib/crepe'
@@ -91,7 +91,7 @@ export const VideoSession = ({ page, youtube, infer }: Props) => {
 
   const range = useMemo<[number, number]>(() => [baseRange[0] + semitones, baseRange[1] + semitones], [baseRange, semitones])
 
-  const setKey = (next: number) => send({ type: 'setKey', semitones: Math.max(-MAX_SEMITONES, Math.min(MAX_SEMITONES, next)) })
+  const setKey = (next: number) => send({ type: 'setKey', semitones: next })
 
   const handleReanalyze = async () => {
     if (!videoId || !curveRef.current) return
@@ -104,52 +104,40 @@ export const VideoSession = ({ page, youtube, infer }: Props) => {
   const isMicBlocked = mic.error !== null && /denied|not allowed|permission/i.test(mic.error)
 
   return (
-    <section className="session">
+    <section className="flex flex-col gap-2.5">
       {status === 'idle' && (
-        <button className="primary" onClick={() => send({ type: 'enable' })}>
+        <Button variant="primary" onClick={() => send({ type: 'enable' })}>
           在這部影片啟用
-        </button>
+        </Button>
       )}
-      {status === 'needs-click' && <p className="hint">請在 YouTube 播放器左上角按「點一下啟用 SingScope」。</p>}
-      {status === 'error' && <p className="error">{page.error}</p>}
+      {status === 'needs-click' && <p className="m-0 text-sm text-muted">請在 YouTube 播放器左上角按「點一下啟用 SingScope」。</p>}
+      {status === 'error' && <p className="m-0 text-[13px] text-danger">{page.error}</p>}
 
       {status === 'running' && (
         <>
-          <div className="toolbar">
-            <div className="key-control" aria-label="升降 key">
-              <span>Key</span>
-              <button onClick={() => setKey(semitones - 1)} disabled={semitones <= -MAX_SEMITONES} aria-label="降半音">
-                −
-              </button>
-              <output>{semitones > 0 ? `+${semitones}` : semitones}</output>
-              <button onClick={() => setKey(semitones + 1)} disabled={semitones >= MAX_SEMITONES} aria-label="升半音">
-                +
-              </button>
-              {semitones !== 0 && (
-                <button className="link" onClick={() => setKey(0)}>
-                  還原
-                </button>
-              )}
-            </div>
-            <button className={mic.isListening ? 'active' : ''} onClick={mic.isListening ? mic.stop : mic.start}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <KeyControl semitones={semitones} onChange={setKey} max={MAX_SEMITONES} />
+            <Button isActive={mic.isListening} onClick={mic.isListening ? mic.stop : mic.start}>
               {mic.isListening ? '關閉麥克風' : '開麥克風跟唱'}
-            </button>
+            </Button>
           </div>
 
-          <div className="notes">
-            {isAd && <span className="warning">廣告中：暫停分析，也不升降 key。</span>}
-            {Math.abs(semitones) > QUALITY_LIMIT && <span className="warning">超過 ±{QUALITY_LIMIT} 個半音，音質會比較不自然。</span>}
+          <div className="flex flex-col gap-1 text-xs text-muted empty:hidden">
+            {isAd && <span className="text-warn">廣告中：暫停分析，也不升降 key。</span>}
+            {Math.abs(semitones) > QUALITY_LIMIT && (
+              <span className="text-warn">超過 ±{QUALITY_LIMIT} 個半音，音質會比較不自然。</span>
+            )}
             {!infer && <span>正在載入音高模型…</span>}
             {mic.isListening && <span>請戴耳機，麥克風才不會收到影片的聲音。</span>}
             {isMicBlocked && (
-              <span className="error">
+              <span className="text-danger">
                 側邊欄需要先授權麥克風。
-                <button className="link" onClick={openMicPermission}>
+                <Button variant="link" onClick={openMicPermission}>
                   開啟授權頁
-                </button>
+                </Button>
               </span>
             )}
-            {mic.error && !isMicBlocked && <span className="error">無法使用麥克風：{mic.error}</span>}
+            {mic.error && !isMicBlocked && <span className="text-danger">無法使用麥克風：{mic.error}</span>}
           </div>
 
           {isCurveLoaded && curveRef.current && (
@@ -164,18 +152,14 @@ export const VideoSession = ({ page, youtube, infer }: Props) => {
             />
           )}
 
-          <div className="footer">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
             <span>已分析 {Math.round(analyzed * 100)}%（即時分析混音，準確度比上傳檔案低）</span>
-            <button className="link" onClick={() => void handleReanalyze()}>
+            <Button variant="link" onClick={() => void handleReanalyze()}>
               重新分析這首
-            </button>
+            </Button>
           </div>
 
-          <p className="legend">
-            <span className="swatch song" /> 原唱
-            <span className="swatch user" /> 你
-            <span className="swatch on-pitch" /> 唱準
-          </p>
+          <PitchLegend isCompact />
         </>
       )}
     </section>

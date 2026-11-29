@@ -1,3 +1,4 @@
+import tailwindcss from '@tailwindcss/vite'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { defineConfig } from 'wxt'
@@ -7,6 +8,7 @@ const ortDist = dirname(require.resolve('onnxruntime-web/ort-wasm-simd-threaded.
 
 export default defineConfig({
   modules: ['@wxt-dev/module-react'],
+  vite: () => ({ plugins: [tailwindcss()] }),
   manifest: {
     name: 'SingScope for YouTube',
     description: '在 YouTube 上升降 key，並即時顯示人聲音高曲線。',

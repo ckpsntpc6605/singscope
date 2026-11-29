@@ -1,5 +1,7 @@
+import { buttonClass, cn } from '@singscope/core'
 import { useState, type ChangeEvent } from 'react'
 import { getErrorMessage, useSong, useSongs, useUploadSong, type SongStatus } from '../../api/songs'
+import { Panel } from '../../components/Panel'
 import { SongSession } from './SongSession'
 
 const STATUS_LABELS: Record<SongStatus, string> = {
@@ -27,14 +29,18 @@ export const SongPage = () => {
   const status = song.data?.status
 
   return (
-    <section className="panel">
-      <div className="toolbar">
-        <label className="button primary">
+    <Panel>
+      <div className="flex flex-wrap items-center gap-3">
+        <label className={cn(buttonClass('primary'), upload.isPending && 'opacity-60')}>
           {upload.isPending ? '上傳中…' : '匯入歌曲'}
           <input type="file" accept="audio/*" hidden onChange={handleFileChange} disabled={upload.isPending} />
         </label>
         {songs.data && songs.data.length > 0 && (
-          <select value={songId ?? ''} onChange={(event) => setSongId(event.target.value || null)}>
+          <select
+            className={buttonClass()}
+            value={songId ?? ''}
+            onChange={(event) => setSongId(event.target.value || null)}
+          >
             <option value="">選擇已匯入的歌曲</option>
             {songs.data.map((item) => (
               <option key={item.id} value={item.id}>
@@ -43,21 +49,21 @@ export const SongPage = () => {
             ))}
           </select>
         )}
-        {upload.isError && <span className="error">{getErrorMessage(upload.error)}</span>}
-        {songs.isError && <span className="error">連不到本機伺服器。請先啟動 server（見 README）。</span>}
+        {upload.isError && <span className="text-sm text-danger">{getErrorMessage(upload.error)}</span>}
+        {songs.isError && <span className="text-sm text-danger">連不到本機伺服器。請先啟動 server（見 README）。</span>}
       </div>
 
       {status && status !== 'ready' && (
-        <div className={`status ${status === 'error' ? 'error' : ''}`}>
+        <div className={cn('rounded-lg bg-surface p-3', status === 'error' && 'text-danger')}>
           <strong>{song.data?.filename}</strong>：{STATUS_LABELS[status]}
-          {song.data?.error && <pre>{song.data.error}</pre>}
+          {song.data?.error && <pre className="mt-2 mb-0 text-xs whitespace-pre-wrap text-muted">{song.data.error}</pre>}
         </div>
       )}
 
       {/* key resets key, track and mic state when another song is chosen. */}
       {status === 'ready' && songId && <SongSession key={songId} songId={songId} />}
 
-      {!songId && <p className="hint">匯入一首歌（mp3、m4a、wav、flac）。伺服器會分離人聲，畫出原唱的音高曲線。</p>}
-    </section>
+      {!songId && <p className="m-0 text-muted">匯入一首歌（mp3、m4a、wav、flac）。伺服器會分離人聲，畫出原唱的音高曲線。</p>}
+    </Panel>
   )
 }

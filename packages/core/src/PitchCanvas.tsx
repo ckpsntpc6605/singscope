@@ -164,5 +164,5 @@ export const PitchCanvas = ({
     return () => cancelAnimationFrame(frame)
   }, [])
 
-  return <canvas ref={canvasRef} className="pitch-canvas" style={{ height }} />
+  return <canvas ref={canvasRef} className="block w-full rounded-lg border border-line" style={{ height }} />
 }
