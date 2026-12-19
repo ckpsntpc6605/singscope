@@ -1,6 +1,7 @@
-import { useEffect, useRef, type RefObject } from 'react'
+import { useEffect, useRef, type PointerEvent, type RefObject } from 'react'
 import { isBlackKey, isC, midiToName } from './music'
 import { songMidiAt, type PitchCurve } from './pitchCurve'
+import { cn } from './ui/cn'
 import type { PitchPoint } from './useMicPitch'
 
 type Props = {
@@ -19,6 +20,8 @@ type Props = {
   /** Playhead position from the left, 0 to 1. */
   playheadRatio?: number
   height?: number
+  /** Called with a new time while the user drags the chart sideways. Without it, the chart cannot be dragged. */
+  onSeek?: (time: number) => void
 }
 
 const KEY_WIDTH = 60
@@ -60,8 +63,14 @@ export const PitchCanvas = ({
   windowSeconds = 8,
   playheadRatio = 0.3,
   height = 360,
+  onSeek,
 }: Props) => {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  // Pointer x at the last drag step, or null when not dragging.
+  const dragXRef = useRef<number | null>(null)
+  // Drag distance (seconds) not yet sent to onSeek. Seeks go out at most once per frame.
+  const pendingSeekRef = useRef(0)
+  const seekFrameRef = useRef(0)
   // The draw loop reads the newest props from here, so it never restarts.
   const propsRef = useRef({ getTime, range, userHistoryRef, songCurve, semitoneOffset, windowSeconds, playheadRatio })
   propsRef.current = { getTime, range, userHistoryRef, songCurve, semitoneOffset, windowSeconds, playheadRatio }
@@ -184,5 +193,48 @@ export const PitchCanvas = ({
     return () => cancelAnimationFrame(frame)
   }, [])
 
-  return <canvas ref={canvasRef} className="block w-full rounded-lg border border-line" style={{ height }} />
+  useEffect(() => () => cancelAnimationFrame(seekFrameRef.current), [])
+
+  const handlePointerUp = () => {
+    dragXRef.current = null
+  }
+
+  const handlePointerDown = (event: PointerEvent<HTMLCanvasElement>) => {
+    if (!onSeek || event.button !== 0) return
+    event.currentTarget.setPointerCapture(event.pointerId)
+    dragXRef.current = event.clientX
+  }
+
+  const handlePointerMove = (event: PointerEvent<HTMLCanvasElement>) => {
+    const lastX = dragXRef.current
+    if (!onSeek || lastX === null) return
+    // The button was released where we could not see it (e.g. in another window): the drag is over.
+    if (event.buttons === 0) return handlePointerUp()
+    const gridWidth = event.currentTarget.clientWidth - KEY_WIDTH
+    const dx = event.clientX - lastX
+    if (dx === 0 || gridWidth <= 0) return
+    dragXRef.current = event.clientX
+    // The chart follows the pointer: dragging left moves forward in time.
+    pendingSeekRef.current -= (dx / gridWidth) * windowSeconds
+    if (seekFrameRef.current) return
+    seekFrameRef.current = requestAnimationFrame(() => {
+      // Step from the current time, so playback keeps running while the pointer holds still.
+      onSeek(getTime() + pendingSeekRef.current)
+      pendingSeekRef.current = 0
+      seekFrameRef.current = 0
+    })
+  }
+
+  return (
+    <canvas
+      ref={canvasRef}
+      className={cn('block w-full rounded-lg border border-line', onSeek && 'cursor-grab touch-pan-y active:cursor-grabbing')}
+      style={{ height }}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerUp}
+      onLostPointerCapture={handlePointerUp}
+    />
+  )
 }

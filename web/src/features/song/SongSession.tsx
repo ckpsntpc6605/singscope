@@ -1,4 +1,4 @@
-import { Button, curveRange, KeyControl, PitchCanvas, PitchLegend, useMicPitch } from '@singscope/core'
+import { Button, curveRange, flattenNotes, KeyControl, PitchCanvas, PitchLegend, useMicPitch } from '@singscope/core'
 import { useMemo, useRef, useState } from 'react'
 import { audioUrl, getErrorMessage, useSongPitch, type Track } from '../../api/songs'
 import { Segmented } from '../../components/Segmented'
@@ -6,6 +6,8 @@ import { Segmented } from '../../components/Segmented'
 const MAX_SEMITONES = 12
 /** Past this many semitones, pitch shifting starts to sound unnatural. */
 const QUALITY_LIMIT = 4
+/** The whole song curve is known, so keep the playhead near the left and show more of what comes next. */
+const PLAYHEAD_RATIO = 0.15
 
 const TRACKS: { value: Track; label: string }[] = [
   { value: 'mix', label: '原曲' },
@@ -25,6 +27,7 @@ export const SongSession = ({ songId }: { songId: string }) => {
   const getSongTime = () => audioRef.current?.currentTime ?? 0
   const mic = useMicPitch({ getTime: getSongTime })
 
+  const songCurve = useMemo(() => (pitch.data ? flattenNotes(pitch.data) : null), [pitch.data])
   const range = useMemo(() => (pitch.data ? curveRange(pitch.data, semitones) : null), [pitch.data, semitones])
 
   const changeSource = (next: { track?: Track; semitones?: number }) => {
@@ -50,6 +53,12 @@ export const SongSession = ({ songId }: { songId: string }) => {
     resumeRef.current = null
   }
 
+  const handleSeek = (time: number) => {
+    const audio = audioRef.current
+    if (!audio || !Number.isFinite(audio.duration)) return
+    audio.currentTime = Math.min(Math.max(time, 0), audio.duration)
+  }
+
   const handleSeeked = () => mic.clearHistory()
 
   return (
@@ -72,14 +81,16 @@ export const SongSession = ({ songId }: { songId: string }) => {
         {pitch.isError && <span className="text-danger">{getErrorMessage(pitch.error)}</span>}
       </div>
 
-      {pitch.data && range && (
+      {songCurve && range && (
         <PitchCanvas
           getTime={getSongTime}
           range={range}
-          songCurve={pitch.data}
+          songCurve={songCurve}
           semitoneOffset={semitones}
           userHistoryRef={mic.historyRef}
           height={420}
+          playheadRatio={PLAYHEAD_RATIO}
+          onSeek={handleSeek}
         />
       )}
 
