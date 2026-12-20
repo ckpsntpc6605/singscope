@@ -17,6 +17,7 @@ from worker import pipeline, transpose, youtube
 
 ALLOWED_SUFFIXES = {".mp3", ".wav", ".m4a", ".aac", ".flac", ".ogg"}
 MAX_SEMITONES = 12
+MAX_NAME_LENGTH = 200
 
 
 def youtube_enabled() -> bool:
@@ -68,6 +69,16 @@ def _run_youtube(song_id: str, video_id: str) -> None:
             storage.update_meta(song_id, status="downloading")
             original = youtube.fetch_audio(video_id, folder)
             pipeline.process(folder, original, on_status=lambda status: storage.update_meta(song_id, status=status))
+            storage.update_meta(song_id, status="ready")
+        except Exception as exc:  # noqa: BLE001 - report every failure to the user
+            storage.update_meta(song_id, status="error", error=_error_text(exc))
+
+
+def _run_reanalyze(song_id: str) -> None:
+    with _process_lock:
+        try:
+            storage.update_meta(song_id, status="analyzing")
+            pipeline.analyze(storage.song_dir(song_id))
             storage.update_meta(song_id, status="ready")
         except Exception as exc:  # noqa: BLE001 - report every failure to the user
             storage.update_meta(song_id, status="error", error=_error_text(exc))
@@ -149,6 +160,33 @@ def list_songs() -> list[dict]:
 @app.get("/songs/{song_id}")
 def get_song(song_id: str) -> dict:
     return _get_meta(song_id)
+
+
+class SongUpdate(BaseModel):
+    filename: str
+
+
+@app.patch("/songs/{song_id}")
+def rename_song(song_id: str, body: SongUpdate) -> dict:
+    _get_meta(song_id)
+    name = body.filename.strip()
+    if not name:
+        raise HTTPException(400, "歌名不能是空的")
+    if len(name) > MAX_NAME_LENGTH:
+        raise HTTPException(400, f"歌名最多 {MAX_NAME_LENGTH} 個字")
+    return storage.update_meta(song_id, filename=name)
+
+
+@app.post("/songs/{song_id}/reanalyze", status_code=202)
+def reanalyze_song(song_id: str, background: BackgroundTasks) -> dict:
+    meta = _get_meta(song_id)
+    if meta["status"] not in ("ready", "error"):
+        raise HTTPException(409, "這首歌還在處理中")
+    if not (storage.song_dir(song_id) / "vocals.wav").exists():
+        raise HTTPException(409, "這首歌還沒分離出人聲，沒辦法重新分析。請重新匯入。")
+    meta = storage.update_meta(song_id, status="queued", error=None)
+    background.add_task(_run_reanalyze, song_id)
+    return meta
 
 
 @app.get("/songs/{song_id}/pitch")

@@ -16,11 +16,13 @@ const HISTORY_SECONDS = 60
 type Options = {
   /** Clock for the history. Default: seconds since page load. Pass the song time to sync with a song. */
   getTime?: () => number
+  /** Called with every new point, about 60 times a second. */
+  onSample?: (point: PitchPoint) => void
 }
 
 const defaultClock = () => performance.now() / 1000
 
-export const useMicPitch = ({ getTime = defaultClock }: Options = {}) => {
+export const useMicPitch = ({ getTime = defaultClock, onSample }: Options = {}) => {
   const [isListening, setIsListening] = useState(false)
   const [current, setCurrent] = useState<LivePitch | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -28,6 +30,8 @@ export const useMicPitch = ({ getTime = defaultClock }: Options = {}) => {
   const stopRef = useRef<(() => void) | null>(null)
   const getTimeRef = useRef(getTime)
   getTimeRef.current = getTime
+  const onSampleRef = useRef(onSample)
+  onSampleRef.current = onSample
 
   const stop = useCallback(() => {
     stopRef.current?.()
@@ -61,8 +65,10 @@ export const useMicPitch = ({ getTime = defaultClock }: Options = {}) => {
         const midi = isVoiced ? hzToMidi(hz) : null
         const time = getTimeRef.current()
 
+        const point = { time, midi }
         const history = historyRef.current
-        history.push({ time, midi })
+        history.push(point)
+        onSampleRef.current?.(point)
         while (history.length > 0 && Math.abs(time - history[0].time) > HISTORY_SECONDS) history.shift()
 
         setCurrent(midi === null ? null : { hz, midi, clarity })

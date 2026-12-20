@@ -111,3 +111,54 @@ def test_download_failure_sets_error(client, monkeypatch):
     song = client.get(f"/songs/{created['id']}").json()
     assert song["status"] == "error"
     assert "network down" in song["error"]
+
+
+def test_rename_song(client):
+    created = client.post("/songs/youtube", json={"url": f"https://youtu.be/{VIDEO_ID}"}).json()
+    renamed = client.patch(f"/songs/{created['id']}", json={"filename": "  我的歌  "})
+    assert renamed.status_code == 200
+    assert renamed.json()["filename"] == "我的歌"
+    assert client.get(f"/songs/{created['id']}").json()["filename"] == "我的歌"
+    assert client.get("/songs").json()[0]["filename"] == "我的歌"
+
+
+@pytest.mark.parametrize("name", ["", "   ", "長" * 201])
+def test_rename_rejects_bad_names(client, name):
+    created = client.post("/songs/youtube", json={"url": f"https://youtu.be/{VIDEO_ID}"}).json()
+    assert client.patch(f"/songs/{created['id']}", json={"filename": name}).status_code == 400
+    assert client.get(f"/songs/{created['id']}").json()["filename"] == "Test Song"
+
+
+def test_rename_unknown_song_returns_404(client):
+    assert client.patch(f"/songs/{'0' * 32}", json={"filename": "x"}).status_code == 404
+
+
+def test_reanalyze_redraws_pitch(client, monkeypatch):
+    created = client.post("/songs/youtube", json={"url": f"https://youtu.be/{VIDEO_ID}"}).json()
+    folder = storage.song_dir(created["id"])
+    (folder / "vocals.wav").write_bytes(b"vocals")
+    monkeypatch.setattr(main.pipeline.pitch, "analyze_file", lambda path: {"hop": 0.01, "midi": [62, 64]})
+
+    response = client.post(f"/songs/{created['id']}/reanalyze")
+    assert response.status_code == 202
+    assert client.get(f"/songs/{created['id']}").json()["status"] == "ready"
+    assert client.get(f"/songs/{created['id']}/pitch").json()["midi"] == [62, 64]
+
+
+def test_reanalyze_needs_vocals(client):
+    created = client.post("/songs/youtube", json={"url": f"https://youtu.be/{VIDEO_ID}"}).json()
+    assert client.post(f"/songs/{created['id']}/reanalyze").status_code == 409
+
+
+def test_reanalyze_failure_sets_error(client, monkeypatch):
+    created = client.post("/songs/youtube", json={"url": f"https://youtu.be/{VIDEO_ID}"}).json()
+    (storage.song_dir(created["id"]) / "vocals.wav").write_bytes(b"vocals")
+
+    def broken(path):
+        raise RuntimeError("crepe broke")
+
+    monkeypatch.setattr(main.pipeline.pitch, "analyze_file", broken)
+    client.post(f"/songs/{created['id']}/reanalyze")
+    song = client.get(f"/songs/{created['id']}").json()
+    assert song["status"] == "error"
+    assert "crepe broke" in song["error"]

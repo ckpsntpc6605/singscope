@@ -1,6 +1,7 @@
 import { useEffect, useRef, type PointerEvent, type RefObject } from 'react'
 import { isBlackKey, isC, midiToName } from './music'
 import { songMidiAt, type PitchCurve } from './pitchCurve'
+import { ON_PITCH } from './pitchStats'
 import { cn } from './ui/cn'
 import type { PitchPoint } from './useMicPitch'
 
@@ -32,8 +33,6 @@ const MIN_ROW_FOR_ALL_LABELS = 11
 const MAX_USER_AGE = 0.2
 /** Do not join two points further apart than this (semitones): a jump, not a slide. */
 const MAX_JUMP = 2.5
-/** Within this many semitones of the song = on pitch. 0.5 = 50 cents. */
-const ON_PITCH = 0.5
 /** Do not join two mic points further apart than this (seconds). */
 const MAX_GAP = 0.12
 

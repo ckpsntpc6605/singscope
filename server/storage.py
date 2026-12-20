@@ -7,6 +7,7 @@ All disk access goes through this module. To move to cloud storage
 import json
 import os
 import re
+import threading
 import time
 from pathlib import Path
 
@@ -14,6 +15,8 @@ DATA_DIR = Path(os.environ.get("SINGSCOPE_DATA", Path(__file__).parent / "data")
 SONGS_DIR = DATA_DIR / "songs"
 
 _ID_PATTERN = re.compile(r"^[0-9a-f]{32}$")
+# A rename and a status change from the worker can land at the same time. Without this lock, one could undo the other.
+_meta_lock = threading.Lock()
 
 
 class SongNotFound(Exception):
@@ -48,9 +51,10 @@ def write_meta(song_id: str, meta: dict) -> None:
 
 
 def update_meta(song_id: str, **changes) -> dict:
-    meta = {**read_meta(song_id), **changes, "updatedAt": time.time()}
-    write_meta(song_id, meta)
-    return meta
+    with _meta_lock:
+        meta = {**read_meta(song_id), **changes, "updatedAt": time.time()}
+        write_meta(song_id, meta)
+        return meta
 
 
 def list_metas() -> list[dict]:

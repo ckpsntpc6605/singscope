@@ -20,5 +20,12 @@ def process(folder: Path, original: Path, on_status: Callable[[str], None]) -> N
     separate.separate(mix, folder / "vocals.wav", folder / "instrumental.wav")
 
     on_status("analyzing")
+    analyze(folder)
+
+
+def analyze(folder: Path) -> None:
+    """Draw the pitch curve from the separated vocals. Run it again after the pitch analysis changes."""
     curve = pitch.analyze_file(folder / "vocals.wav")
-    (folder / "pitch.json").write_text(json.dumps(curve, separators=(",", ":")))
+    tmp = folder / "pitch.json.tmp"
+    tmp.write_text(json.dumps(curve, separators=(",", ":")))
+    tmp.replace(folder / "pitch.json")

@@ -68,11 +68,16 @@ export const songMidiAt = (curve: PitchCurve, time: number) => {
   return index >= 0 && index < curve.midi.length ? curve.midi[index] : null
 }
 
+/** The song's lowest and highest sung pitch, skipping the rarest 1% at each end. Null for a silent curve. */
+export const vocalRange = (curve: PitchCurve): [number, number] | null => {
+  const voiced = curve.midi.filter((m): m is number => m !== null).sort((a, b) => a - b)
+  if (voiced.length === 0) return null
+  return [voiced[Math.floor(voiced.length * 0.01)], voiced[Math.floor(voiced.length * 0.99)]]
+}
+
 /** Fit the screen to the song's vocal range, with some room above and below. */
 export const curveRange = (curve: PitchCurve, offset: number, fallback: [number, number] = [48, 72]): [number, number] => {
-  const voiced = curve.midi.filter((m): m is number => m !== null).sort((a, b) => a - b)
-  if (voiced.length === 0) return fallback
-  const low = voiced[Math.floor(voiced.length * 0.01)]
-  const high = voiced[Math.floor(voiced.length * 0.99)]
-  return [Math.floor(low + offset) - 4, Math.ceil(high + offset) + 4]
+  const range = vocalRange(curve)
+  if (!range) return fallback
+  return [Math.floor(range[0] + offset) - 4, Math.ceil(range[1] + offset) + 4]
 }

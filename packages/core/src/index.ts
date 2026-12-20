@@ -1,5 +1,6 @@
 export * from './music'
 export * from './pitchCurve'
+export * from './pitchStats'
 export { PitchCanvas } from './PitchCanvas'
 export { useMicPitch, type LivePitch, type PitchPoint } from './useMicPitch'
 export { Button, buttonClass } from './ui/Button'

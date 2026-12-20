@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { curveRange, flattenNotes, songMidiAt, type PitchCurve } from './pitchCurve'
+import { curveRange, flattenNotes, songMidiAt, vocalRange, type PitchCurve } from './pitchCurve'
 
 const curve: PitchCurve = { hop: 0.01, midi: [null, 60, 62, 64, null] }
 
@@ -55,5 +55,15 @@ describe('curveRange', () => {
 
   it('uses the fallback for a silent curve', () => {
     expect(curveRange({ hop: 0.01, midi: [null] }, 0, [40, 50])).toEqual([40, 50])
+  })
+})
+
+describe('vocalRange', () => {
+  it('returns the lowest and highest sung pitch', () => {
+    expect(vocalRange(curve)).toEqual([60, 64])
+  })
+
+  it('returns null for a silent curve', () => {
+    expect(vocalRange({ hop: 0.01, midi: [null, null] })).toBeNull()
   })
 })
