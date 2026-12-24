@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { curveRange, flattenNotes, songMidiAt, vocalRange, type PitchCurve } from './pitchCurve'
+import { curveRange, flattenNotes, songMidiAt, toNoteBars, vocalRange, type PitchCurve } from './pitchCurve'
 
 const curve: PitchCurve = { hop: 0.01, midi: [null, 60, 62, 64, null] }
 
-const repeat = (value: number, count: number) => Array.from({ length: count }, () => value)
+const repeat = <T,>(value: T, count: number): T[] => Array.from({ length: count }, () => value)
 
 describe('flattenNotes', () => {
   it('draws a wobbly held note as a flat line at its average', () => {
@@ -65,5 +65,36 @@ describe('vocalRange', () => {
 
   it('returns null for a silent curve', () => {
     expect(vocalRange({ hop: 0.01, midi: [null, null] })).toBeNull()
+  })
+})
+
+describe('toNoteBars', () => {
+  it('draws a wobbly held note as one bar on the nearest semitone', () => {
+    const wobble = Array.from({ length: 30 }, (_, i) => (i % 2 === 0 ? 60.5 : 60.0))
+    const { midi } = toNoteBars({ hop: 0.01, midi: wobble })
+    expect(midi).toEqual(repeat(60, 30))
+  })
+
+  it('keeps two notes as two bars', () => {
+    const { midi } = toNoteBars({ hop: 0.01, midi: [...repeat(60.1, 20), ...repeat(61.9, 20)] })
+    expect(midi).toEqual([...repeat(60, 20), ...repeat(62, 20)])
+  })
+
+  it('leaves out notes shorter than 0.1 s', () => {
+    const { midi } = toNoteBars({ hop: 0.01, midi: [...repeat(60, 20), ...repeat(65, 8), null] })
+    expect(midi).toEqual([...repeat(60, 20), ...repeat(null, 9)])
+  })
+
+  it('turns a slow slide into the notes it holds', () => {
+    const slide = [...repeat(60, 15), ...Array.from({ length: 10 }, (_, i) => 60 + i * 0.2), ...repeat(62, 15)]
+    const { midi } = toNoteBars({ hop: 0.01, midi: slide })
+    expect(midi[0]).toBe(60)
+    expect(midi[midi.length - 1]).toBe(62)
+    midi.forEach((value) => expect(value === null || Number.isInteger(value)).toBe(true))
+  })
+
+  it('joins a short gap inside one note', () => {
+    const { midi } = toNoteBars({ hop: 0.01, midi: [...repeat(60, 20), null, null, ...repeat(60, 20)] })
+    expect(midi).toEqual(repeat(60, 42))
   })
 })

@@ -14,6 +14,8 @@ type Props = {
   userHistoryRef?: RefObject<PitchPoint[]>
   /** The original vocal pitch of the song. */
   songCurve?: PitchCurve
+  /** 'notes': the song curve is note bars (see toNoteBars), drawn as separate bars. Default 'curve': one line. */
+  songStyle?: 'curve' | 'notes'
   /** Shift the song curve by this many semitones (follows the key change). */
   semitoneOffset?: number
   /** Seconds visible on screen. */
@@ -27,6 +29,10 @@ type Props = {
 
 const KEY_WIDTH = 60
 const LINE_WIDTH = 2
+/** Note bars: thickness as a share of a row, at most NOTE_MAX_WIDTH px, with this much space (px) between bars. */
+const NOTE_WIDTH_SHARE = 0.5
+const NOTE_MAX_WIDTH = 8
+const NOTE_GAP = 2
 /** Label every white key when a row is at least this tall (px). Otherwise only C. */
 const MIN_ROW_FOR_ALL_LABELS = 11
 /** A mic point older than this (seconds) no longer marks a key. */
@@ -58,6 +64,7 @@ export const PitchCanvas = ({
   range,
   userHistoryRef,
   songCurve,
+  songStyle = 'curve',
   semitoneOffset = 0,
   windowSeconds = 8,
   playheadRatio = 0.3,
@@ -71,8 +78,8 @@ export const PitchCanvas = ({
   const pendingSeekRef = useRef(0)
   const seekFrameRef = useRef(0)
   // The draw loop reads the newest props from here, so it never restarts.
-  const propsRef = useRef({ getTime, range, userHistoryRef, songCurve, semitoneOffset, windowSeconds, playheadRatio })
-  propsRef.current = { getTime, range, userHistoryRef, songCurve, semitoneOffset, windowSeconds, playheadRatio }
+  const propsRef = useRef({ getTime, range, userHistoryRef, songCurve, songStyle, semitoneOffset, windowSeconds, playheadRatio })
+  propsRef.current = { getTime, range, userHistoryRef, songCurve, songStyle, semitoneOffset, windowSeconds, playheadRatio }
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -115,9 +122,33 @@ export const PitchCanvas = ({
         }
       }
 
-      // Song curve.
+      // Song: note bars, or one curve.
       const curve = p.songCurve
-      if (curve) {
+      if (curve && p.songStyle === 'notes') {
+        ctx.strokeStyle = COLORS.song
+        ctx.lineWidth = Math.max(LINE_WIDTH, Math.min(NOTE_MAX_WIDTH, rowHeight * NOTE_WIDTH_SHARE))
+        ctx.lineCap = 'round'
+        ctx.beginPath()
+        // Bars that start before the screen still need their start frame, so look back from the left edge.
+        let i = Math.max(0, Math.floor(t0 / curve.hop))
+        while (i > 0 && curve.midi[i - 1] !== null && curve.midi[i - 1] === curve.midi[i]) i--
+        const last = Math.min(curve.midi.length, Math.ceil((t0 + p.windowSeconds) / curve.hop) + 1)
+        while (i < last) {
+          const note = curve.midi[i]
+          let end = i + 1
+          while (end < curve.midi.length && curve.midi[end] === note) end++
+          if (note !== null) {
+            const y = yOf(note + p.semitoneOffset)
+            const inset = ctx.lineWidth / 2 + NOTE_GAP / 2
+            const x1 = xOf(i * curve.hop) + inset
+            const x2 = Math.max(x1, xOf(end * curve.hop) - inset)
+            ctx.moveTo(x1, y)
+            ctx.lineTo(x2, y)
+          }
+          i = end
+        }
+        ctx.stroke()
+      } else if (curve) {
         ctx.strokeStyle = COLORS.song
         ctx.lineWidth = LINE_WIDTH
         ctx.lineCap = 'round'

@@ -3,7 +3,6 @@ import {
   Button,
   createStats,
   curveRange,
-  flattenNotes,
   KeyControl,
   midiToName,
   PitchCanvas,
@@ -11,6 +10,7 @@ import {
   songMidiAt,
   SPOT_SECONDS,
   summarize,
+  toNoteBars,
   useMicPitch,
   vocalRange,
   type PitchPoint,
@@ -52,7 +52,8 @@ export const SongSession = ({ song }: { song: Song }) => {
   const [, setStatsVersion] = useState(0)
 
   const pitch = useSongPitch(song.id, true)
-  const songCurve = useMemo(() => (pitch.data ? flattenNotes(pitch.data) : null), [pitch.data])
+  // Note bars, like a piano roll. Scores compare your pitch with the middle of each bar.
+  const songCurve = useMemo(() => (pitch.data ? toNoteBars(pitch.data) : null), [pitch.data])
   const range = useMemo(() => (pitch.data ? curveRange(pitch.data, semitones) : null), [pitch.data, semitones])
   const voiceRange = useMemo(() => (pitch.data ? vocalRange(pitch.data) : null), [pitch.data])
 
@@ -130,6 +131,7 @@ export const SongSession = ({ song }: { song: Song }) => {
           getTime={getSongTime}
           range={range}
           songCurve={songCurve}
+          songStyle="notes"
           semitoneOffset={semitones}
           userHistoryRef={mic.historyRef}
           height={400}
